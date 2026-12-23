@@ -1,0 +1,588 @@
+---
+title: "Gacha Hub"
+author: "FPC3000"
+logo: assets/images/logo.png
+format:
+  dashboard:
+    theme: darkly
+    orientation: rows
+    scrolling: false
+    expandable: false
+server: shiny
+resources:
+  - assets/data/data.json
+  - assets/images/logo.png
+  - assets/images/games/*
+  - assets/images/launchers/*
+---
+
+```{python}
+#| context: setup
+#| include: false
+
+import json
+from pathlib import Path
+
+import base64
+import colorsys
+from functools import lru_cache
+import mimetypes
+from collections import Counter
+
+from PIL import Image
+from shiny import reactive
+from shiny.express import render, ui
+from shiny.types import SilentException
+
+import ctypes
+import filecmp
+import shutil
+import subprocess
+
+# Keep game details in JSON so the launcher can grow without code edits.
+with Path("assets/data/data.json").open(encoding="utf-8") as file:
+    dashboard_data = json.load(file)
+games = dashboard_data.get("games", [])
+launchers = dashboard_data.get("launchers", [])
+stylesheet = Path("assets/css/gacha.css").read_text(encoding="utf-8")
+background_script = Path("assets/js/background.js").read_text(encoding="utf-8")
+
+# Embed local assets in the page so both Quarto and Shiny can load them reliably.
+@lru_cache(maxsize=256)
+def as_data_uri(asset_path):
+    asset = Path(asset_path)
+    mime_type = mimetypes.guess_type(asset.name)[0] or "application/octet-stream"
+    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
+    return f"data:{mime_type};base64,{encoded}"
+
+background_script = background_script.replace(
+    "__GACHA_HUB_LOGO_DATA_URI__",
+    as_data_uri("assets/images/logo.png"),
+)
+
+
+@lru_cache(maxsize=256)
+def icon_accent(asset_path):
+    # Choose and brighten a saturated color found in the icon.
+    image = Image.open(asset_path).convert("RGB")
+    image.thumbnail((96, 96))
+    palette = image.quantize(colors=24).convert("RGB")
+
+    candidates = []
+    for color, count in Counter(palette.getdata()).items():
+        red, green, blue = (channel / 255 for channel in color)
+        hue, saturation, brightness = colorsys.rgb_to_hsv(red, green, blue)
+        if saturation >= 0.18 and 0.16 < brightness < 0.97:
+            score = count * saturation**1.4 * (0.5 + brightness)
+            candidates.append((score, hue, saturation, brightness))
+
+    if not candidates:
+        return "#18d9ec"
+
+    _, hue, saturation, brightness = max(candidates)
+    saturation = max(0.7, min(saturation, 0.9))
+    brightness = max(0.88, min(brightness, 0.98))
+    red, green, blue = colorsys.hsv_to_rgb(hue, saturation, brightness)
+    return "#%02x%02x%02x" % tuple(round(channel * 255) for channel in (red, green, blue))
+
+games_state = reactive.value(list(games))
+launchers_state = reactive.value(list(launchers))
+```
+
+# Games
+
+## Row
+
+```{python}
+@render.ui
+def game_grid():
+    current_games = games_state()
+    tiles = []
+
+    # Keep exactly one add-game slot after the current list.
+    for index in range(len(current_games) + 1):
+        if index < len(current_games):
+            game = current_games[index]
+            accent = icon_accent(game["icon"])
+            label = ui.tags.img(src=as_data_uri(game["icon"]), alt=game["name"])
+            button_class = "game-button"
+            tooltip = game["name"]
+            style = f"--game-accent: {accent};"
+        else:
+            label = ""
+            button_class = "game-button empty-slot"
+            tooltip = "Add a game"
+            style = ""
+
+        main_button = ui.input_action_button(
+            f"slot_{index}",
+            label,
+            class_=button_class,
+            title=tooltip,
+            style=style,
+        )
+        if index < len(current_games):
+            controls = ui.div(
+                ui.div(
+                    ui.input_action_button(
+                        f"folder_{index}",
+                        ui.tags.i(class_="bi bi-folder2-open"),
+                        class_="tile-tool folder-tool",
+                        title="Open game folder",
+                    ),
+                    ui.input_action_button(
+                        f"remove_{index}",
+                        ui.tags.i(class_="bi bi-trash3"),
+                        class_="tile-tool remove-tool",
+                        title="Remove game",
+                    ),
+                    class_="tile-tool-row tile-tool-top",
+                ),
+                ui.div(
+                    ui.input_action_button(
+                        f"up_{index}",
+                        ui.tags.i(class_="bi bi-arrow-up"),
+                        class_="tile-tool move-tool",
+                        title="Move up",
+                        disabled=(index == 0),
+                    ),
+                    ui.input_action_button(
+                        f"down_{index}",
+                        ui.tags.i(class_="bi bi-arrow-down"),
+                        class_="tile-tool move-tool",
+                        title="Move down",
+                        disabled=(index == len(current_games) - 1),
+                    ),
+                    class_="tile-tool-row tile-tool-bottom",
+                ),
+                class_="game-tools",
+            )
+            tiles.append(ui.div(main_button, controls, class_="game-tile"))
+        else:
+            tiles.append(ui.div(main_button, class_="game-tile empty-tile"))
+
+    return ui.div(
+        ui.tags.style(stylesheet),
+        ui.tags.script(background_script),
+        ui.div(*tiles, class_="game-grid"),
+        class_="games-content",
+    )
+```
+
+## Row {height="200px"}
+
+```{python}
+@render.ui
+def game_status():
+    # Keep the same quick status panel on both dashboard pages.
+    game_count = len(games_state())
+    launcher_count = len(launchers_state())
+    return ui.div(
+        ui.h2("Dashboard diagnostics", class_="debug-heading"),
+        ui.div(
+            ui.div(ui.span("State"), ui.strong("Ready"), class_="debug-item status-ready"),
+            ui.div(ui.span("Games"), ui.strong(str(game_count)), class_="debug-item"),
+            ui.div(ui.span("Launchers"), ui.strong(str(launcher_count)), class_="debug-item"),
+            class_="debug-metrics",
+        ),
+        ui.p("Library source: assets/data/data.json", class_="debug-source"),
+        class_="debug-panel",
+    )
+```
+
+# Launchers
+
+## Row
+
+```{python}
+@render.ui
+def launcher_grid():
+    current_launchers = launchers_state()
+    tiles = []
+
+    # Keep one add-launcher slot after the saved launchers.
+    for index in range(len(current_launchers) + 1):
+        if index < len(current_launchers):
+            launcher = current_launchers[index]
+            label = ui.tags.img(src=as_data_uri(launcher["icon"]), alt=launcher["name"])
+            style = f"--game-accent: {icon_accent(launcher['icon'])};"
+            class_name = "game-button"
+            title = launcher["name"]
+        else:
+            label = ""
+            class_name = "game-button empty-slot"
+            title = "Add a launcher"
+            style = ""
+
+        button = ui.input_action_button(
+            f"launcher_slot_{index}",
+            label,
+            class_=class_name,
+            title=title,
+            style=style,
+        )
+        tiles.append(ui.div(button, class_="game-tile"))
+    return ui.div(
+        ui.tags.script(background_script),
+        *tiles,
+        class_="game-grid",
+    )
+```
+
+## Row {height="200px"}
+
+```{python}
+@render.ui
+def launcher_status():
+    # Keep the same quick status panel on both dashboard pages.
+    game_count = len(games_state())
+    launcher_count = len(launchers_state())
+    return ui.div(
+        ui.h2("Dashboard diagnostics", class_="debug-heading"),
+        ui.div(
+            ui.div(ui.span("State"), ui.strong("Ready"), class_="debug-item status-ready"),
+            ui.div(ui.span("Games"), ui.strong(str(game_count)), class_="debug-item"),
+            ui.div(ui.span("Launchers"), ui.strong(str(launcher_count)), class_="debug-item"),
+            class_="debug-metrics",
+        ),
+        ui.p("Library source: assets/data/data.json", class_="debug-source"),
+        class_="debug-panel",
+    )
+```
+
+```{python}
+last_action_counts = {}
+pending_remove = [None]
+pending_add_type = ["game"]
+
+
+def add_item_modal(item_type):
+    label = "launcher" if item_type == "launcher" else "game"
+    return ui.modal(
+        ui.p(f"Enter the {label} details. Use full paths from your PC."),
+        ui.input_text("new_game_name", f"{label.title()} name", width="100%"),
+        ui.div(
+            ui.tags.label(
+                "Executable path",
+                for_="new_game_executable",
+                class_="form-label",
+            ),
+            ui.div(
+                ui.input_action_button(
+                    "browse_executable", "Browse...", class_="exe-browse-button"
+                ),
+                ui.input_text(
+                    "new_game_executable",
+                    "",
+                    placeholder=r"E:\Games\Example\App.exe",
+                    width="100%",
+                ),
+                class_="exe-picker",
+            ),
+            class_="exe-field-group",
+        ),
+        ui.input_file(
+            "new_game_icon",
+            "Icon image",
+            accept=["image/*"],
+            width="100%",
+        ),
+        title=f"Add a {label}",
+        footer=ui.input_action_button(
+            "save_item", f"Add {label}", class_="btn-primary"
+        ),
+        easy_close=True,
+    )
+
+
+def copy_icon_into_assets(source, original_name, item_type):
+    """Copy an uploaded icon into the matching game or launcher folder."""
+    icon_folder = Path("assets/images") / f"{item_type}s"
+    icon_folder.mkdir(parents=True, exist_ok=True)
+    filename = Path(original_name).name
+    target = icon_folder / filename
+
+    if target.exists() and not filecmp.cmp(source, target, shallow=False):
+        raise FileExistsError(
+            f"An image named {filename} already exists in {icon_folder}. "
+            "Choose a differently named image to avoid overwriting it."
+        )
+
+    if not target.exists():
+        shutil.copy2(source, target)
+    return target
+
+
+def delete_unreferenced_icon(icon_path, remaining_items):
+    """Remove an app icon only when no remaining item uses that file."""
+    if not icon_path or any(item.get("icon") == icon_path for item in remaining_items):
+        return
+
+    icon_file = Path(icon_path).resolve()
+    image_folders = [
+        Path("assets/images/games").resolve(),
+        Path("assets/images/launchers").resolve(),
+    ]
+    if not any(icon_file.is_relative_to(folder) for folder in image_folders):
+        return
+
+    if icon_file.is_file():
+        icon_file.unlink()
+
+
+def choose_executable_path():
+    """Open a native Windows Explorer dialog and return the selected .exe path."""
+    import tkinter as tk
+    from tkinter import filedialog
+
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    selected_path = filedialog.askopenfilename(
+        parent=root,
+        title="Choose a game executable",
+        filetypes=[("Windows applications", "*.exe"), ("All files", "*.*")],
+    )
+    root.destroy()
+    return selected_path
+
+
+def input_value(input_id, default=None):
+    """Return an input's value before and after its UI element is created."""
+    try:
+        return input[input_id]() or default
+    except SilentException:
+        return default
+
+
+def save_game_list(updated_games):
+    """Write the new order or membership to JSON and refresh the grid."""
+    data_path = Path("assets/data/data.json")
+    with data_path.open(encoding="utf-8") as file:
+        data = json.load(file)
+    data["games"] = updated_games
+    with data_path.open("w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=4)
+        file.write("\n")
+    games_state.set(updated_games)
+
+
+def confirm_remove_modal(game_name):
+    return ui.modal(
+        ui.p(f"Remove {game_name} from your dashboard?"),
+        ui.p("This only removes the game from the list. Its files will stay on your PC."),
+        title="Remove game",
+        footer=ui.input_action_button(
+            "confirm_remove", "Remove game", class_="btn-danger"
+        ),
+        easy_close=True,
+    )
+
+
+def launch_game_as_admin(executable):
+    """Ask Windows to launch a game with administrator permissions."""
+    shell_execute = ctypes.windll.shell32.ShellExecuteW
+    shell_execute.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_wchar_p,
+        ctypes.c_wchar_p,
+        ctypes.c_wchar_p,
+        ctypes.c_wchar_p,
+        ctypes.c_int,
+    ]
+    shell_execute.restype = ctypes.c_void_p
+    result = shell_execute(
+        None,
+        "runas",
+        str(executable),
+        None,
+        str(executable.parent),
+        1,
+    )
+    return result is not None and int(result) > 32
+
+
+@reactive.effect
+def handle_actions():
+    current_games = games_state()
+    slot_count = max(14, len(current_games))
+    action_ids = [f"slot_{index}" for index in range(slot_count)]
+    action_ids += [f"launcher_slot_{index}" for index in range(len(launchers_state()) + 1)]
+    action_ids += ["save_item", "browse_executable", "confirm_remove"]
+    for index in range(len(current_games)):
+        action_ids += [
+            f"folder_{index}", f"remove_{index}", f"up_{index}", f"down_{index}"
+        ]
+
+    changed = []
+    for action_id in action_ids:
+        count = input_value(action_id, 0)
+        if count > last_action_counts.get(action_id, 0):
+            changed.append(action_id)
+        last_action_counts[action_id] = count
+
+    if not changed:
+        return
+    action_id = changed[0]
+
+    if action_id == "browse_executable":
+        try:
+            selected_path = choose_executable_path()
+            if selected_path:
+                ui.update_text("new_game_executable", value=selected_path)
+        except Exception as error:
+            ui.notification_show(f"Could not open the file picker: {error}", type="error")
+        return
+
+    # Save the form separately from game launching to keep Shiny output state stable.
+    if action_id == "save_item":
+        name = (input["new_game_name"]() or "").strip()
+        executable_text = (input["new_game_executable"]() or "").strip().strip('"')
+        icon_uploads = input["new_game_icon"]() or []
+
+        if not name or not executable_text or not icon_uploads:
+            ui.notification_show(
+                "Enter the game name and executable path, then choose an icon.",
+                type="warning",
+            )
+            return
+
+        executable = Path(executable_text).expanduser()
+        if not executable.is_file():
+            ui.notification_show(f"Executable not found: {executable}", type="error")
+            return
+
+        try:
+            upload = icon_uploads[0]
+            icon_source = Path(upload["datapath"])
+            icon_name = Path(upload["name"]).name
+            with Image.open(icon_source) as image:
+                image.verify()
+
+            item_type = pending_add_type[0]
+            copied_icon = copy_icon_into_assets(icon_source, icon_name, item_type)
+            new_item = {
+                "name": name,
+                "launch": executable.resolve().as_posix(),
+                "icon": "./" + copied_icon.as_posix(),
+            }
+
+            data_path = Path("assets/data/data.json")
+            with data_path.open(encoding="utf-8") as file:
+                data = json.load(file)
+            if pending_add_type[0] == "launcher":
+                updated_items = launchers_state() + [new_item]
+                data["launchers"] = updated_items
+                launchers_state.set(updated_items)
+            else:
+                updated_items = current_games + [new_item]
+                data["games"] = updated_items
+                games_state.set(updated_items)
+            with data_path.open("w", encoding="utf-8") as file:
+                json.dump(data, file, ensure_ascii=False, indent=4)
+                file.write("\n")
+            ui.modal_remove()
+            ui.notification_show(f"Added {name} to the {pending_add_type[0]} list.", type="message")
+        except Exception as error:
+            ui.notification_show(f"Could not add {name}: {error}", type="error")
+        return
+
+    if action_id == "confirm_remove":
+        index = pending_remove[0]
+        if index is None or index >= len(current_games):
+            ui.modal_remove()
+            return
+        removed = current_games[index]
+        updated_games = current_games[:index] + current_games[index + 1:]
+        save_game_list(updated_games)
+        delete_unreferenced_icon(removed.get("icon"), updated_games + launchers_state())
+        pending_remove[0] = None
+        ui.modal_remove()
+        ui.notification_show(f"Removed {removed['name']} from the dashboard.", type="message")
+        return
+
+    if action_id.startswith("remove_"):
+        index = int(action_id.split("_")[1])
+        if index < len(current_games):
+            pending_remove[0] = index
+            last_action_counts["confirm_remove"] = 0
+            ui.modal_show(confirm_remove_modal(current_games[index]["name"]))
+        return
+
+    if action_id.startswith("folder_"):
+        index = int(action_id.split("_")[1])
+        if index < len(current_games):
+            try:
+                import os
+                os.startfile(str(Path(current_games[index]["launch"]).parent))
+            except Exception as error:
+                ui.notification_show(f"Could not open game folder: {error}", type_="error")
+        return
+
+    if action_id.startswith("up_") or action_id.startswith("down_"):
+        moving_up = action_id.startswith("up_")
+        index = int(action_id.split("_")[1])
+        target = index - 1 if moving_up else index + 1
+        if 0 <= index < len(current_games) and 0 <= target < len(current_games):
+            reordered = list(current_games)
+            reordered[index], reordered[target] = reordered[target], reordered[index]
+            save_game_list(reordered)
+        return
+
+    if action_id.startswith("launcher_slot_"):
+        index = int(action_id.rsplit("_", 1)[1])
+        if index >= len(launchers_state()):
+            pending_add_type[0] = "launcher"
+            last_action_counts["save_item"] = 0
+            last_action_counts["browse_executable"] = 0
+            ui.modal_show(add_item_modal("launcher"))
+            return
+
+        if index < len(launchers_state()):
+            launcher = launchers_state()[index]
+            executable = Path(launcher["launch"])
+            if not executable.is_file():
+                ui.notification_show(
+                    f"Could not find {launcher['name']} at: {executable}",
+                    type="error",
+                )
+                return
+            try:
+                subprocess.Popen([str(executable)], cwd=str(executable.parent))
+                ui.notification_show(f"Opened {launcher['name']}", type="message")
+            except OSError as error:
+                ui.notification_show(f"Could not open {launcher['name']}: {error}", type="error")
+        return
+
+    if action_id.startswith("slot_"):
+        index = int(action_id.split("_")[1])
+        if index >= len(current_games):
+            pending_add_type[0] = "game"
+            last_action_counts["save_item"] = 0
+            last_action_counts["browse_executable"] = 0
+            ui.modal_show(add_item_modal("game"))
+            return
+
+        game = current_games[index]
+        executable = Path(game["launch"])
+
+        if not executable.is_file():
+            ui.notification_show(
+                f"Could not find {game['name']} at: {executable}", type="error"
+            )
+            return
+
+        try:
+            if not launch_game_as_admin(executable):
+                ui.notification_show(
+                    f"Windows could not start {game['name']} with administrator permission.",
+                    type="error",
+                )
+                return
+            ui.notification_show(
+                f"Started {game['name']} with administrator permission.",
+                type="message",
+            )
+        except OSError as error:
+            ui.notification_show(f"Could not open {game['name']}: {error}", type="error")
+```
