@@ -1,0 +1,10 @@
+# Python bytecode and test caches
+__pycache__/
+*.py[cod]
+
+# Quarto cache and generated output
+.quarto/
+_build/
+
+# Editor and local machine settings
+.vscode/
