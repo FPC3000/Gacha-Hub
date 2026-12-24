@@ -1,0 +1,6 @@
+packages:
+  - .
+
+# The NSIS installer does not need electron-winstaller's native postinstall.
+allowBuilds:
+  electron-winstaller: false

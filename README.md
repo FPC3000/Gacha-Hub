@@ -1,11 +1,23 @@
 # Gacha Hub
 
-A Windows desktop launcher app. The original Quarto and Shiny project is preserved in [`archive/quarto/`](archive/quarto/) for reference. It remains in this GitHub repository, so its files and history stay available.
+Gacha Hub is a Windows desktop library for organizing and launching gacha games and their companion launchers. The new app uses TypeScript, React, Vite, and Electron. Its visual design and starter library come from the earlier Quarto version.
 
-## New app workspace
+## Run the desktop app
 
-The new app will be built in [`app/`](app/) with TypeScript, React, Vite, and Electron. See [app/README.md](app/README.md) for the proposed layout and migration notes. The new app has not been implemented yet.
+See [`app/README.md`](app/README.md) for the development setup, commands, and data-storage details. In short, install Node.js and pnpm, then run `pnpm install` and `pnpm dev` from `app/`.
 
-## Archived Quarto app
+## Project layout
 
-The archived version's source, data, assets, launcher script, helper, tests, and notes are in `archive/quarto/`. Its generated Quarto output remains excluded from Git.
+```text
+app/                    TypeScript, React, and Electron desktop app
+  src/main/             Windows file, launch, and library operations
+  src/preload/          Small, explicit API exposed to the UI
+  src/components/       Reusable tiles and add-item dialog
+  src/data/             Shared library types
+  src/styles/           Dark neon dashboard styling
+  public/assets/images/ Game, launcher, and app icons
+  resources/            Starter library copied on first launch
+archive/quarto/         Preserved Quarto and Shiny project
+```
+
+The app's library and user-added icons are saved in Electron's per-user data folder. The original Quarto project remains in [`archive/quarto/`](archive/quarto/) for reference.

@@ -2,19 +2,22 @@
 
 ## Repository layout
 
-- `app/` is the source workspace for the new desktop app.
-- `archive/quarto/` preserves the previous Quarto and Shiny project as a reference.
-- Do not edit generated Quarto output in `archive/quarto/_build/`.
+- `app/` is the active TypeScript, React, Vite, and Electron app.
+- `archive/quarto/` preserves the old Quarto and Shiny project. Treat it as a reference unless the user specifically asks to change the archive.
+- Keep the GitHub repository root at this level; do not make a nested repository in `app/`.
 
-## New app direction
+## App design and behavior
 
-- Use TypeScript, React, Vite, and Electron for the Windows desktop app.
-- Keep presentation in reusable React components and CSS under `app/src/`.
-- Keep game and launcher images in `app/public/assets/images/games/` and `app/public/assets/images/launchers/`.
-- Migrate the current data and visual styling from `archive/quarto/assets/` deliberately; preserve tile, placeholder, hover, keyboard focus, and reduced-motion behavior.
-- Keep Windows executable launching in the Electron main process or a narrowly scoped preload API. Do not expose unrestricted Node APIs to the renderer.
-- Keep app-specific scripts and setup instructions inside `app/` and document requirements there.
+- Use TypeScript and keep renderer UI under `app/src/`; keep Windows file access, persistence, dialogs, and process launching in `app/src/main/`.
+- Expose only named, validated operations through `app/src/preload/`. Keep Electron context isolation, renderer sandboxing, and disabled Node integration enabled.
+- Keep game and launcher images in `app/public/assets/images/games/` and `app/public/assets/images/launchers/`. User-added icons belong in Electron's per-user data directory.
+- Preserve the shared tile, placeholder, hover, keyboard focus, icon accent, and reduced-motion behavior across Games and Launchers.
+- Keep library updates on disk and avoid deleting a user icon still referenced by another item.
+- Windows executable launching and folder opening are platform-specific.
 
-## GitHub repository
+## Change workflow
 
-Keep this repository root as the GitHub project root. Preserve the Quarto project under `archive/quarto/` rather than removing it or creating a nested Git repository.
+- Update `app/README.md` and the root `README.md` when setup, behavior, or folder structure changes.
+- Keep comments focused on reasoning or behavior that may not be obvious from the code.
+- Run `pnpm typecheck` and `pnpm build` from `app/` after source changes when the dependencies are available.
+- Do not edit generated Quarto output under `archive/quarto/_build/`.

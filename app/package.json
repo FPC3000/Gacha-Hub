@@ -1,0 +1,62 @@
+{
+  "name": "gacha-hub",
+  "version": "1.0.0",
+  "private": true,
+  "author": "FPC3000",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "description": "A Windows desktop library for gacha games and their launchers.",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "start": "electron-vite preview",
+    "package:win": "electron-vite build && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.12",
+    "electron-vite": "^6.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.0.0"
+  },
+  "build": {
+    "appId": "com.fpc3000.gachahub",
+    "productName": "Gacha Hub",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/default-data.json",
+        "to": "default-data.json"
+      }
+    ],
+    "win": {
+      "target": ["nsis"],
+      "icon": "resources/app.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "resources/app.ico",
+      "uninstallerIcon": "resources/app.ico"
+    }
+  }
+}

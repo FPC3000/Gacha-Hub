@@ -1,0 +1,86 @@
+{
+  "games": [
+    {
+      "name": "Genshin Impact",
+      "launch": "E:/Gacha/Genshin/Genshin Impact game/GenshinImpact.exe",
+      "icon": "assets/images/games/genshin.png"
+    },
+    {
+      "name": "Honkai: Star Rail",
+      "launch": "E:/Gacha/HSR/Star Rail Games/StarRail.exe",
+      "icon": "assets/images/games/hsr.png"
+    },
+    {
+      "name": "Zenless Zone Zero",
+      "launch": "E:/Gacha/ZZZ/ZenlessZoneZero Game/ZenlessZoneZero.exe",
+      "icon": "assets/images/games/zzz.png"
+    },
+    {
+      "name": "Wuthering Waves",
+      "launch": "E:/SteamLibrary/steamapps/common/Wuthering Waves/launcher.exe",
+      "icon": "assets/images/games/wuwa.png"
+    },
+    {
+      "name": "Arknights: Endfield",
+      "launch": "E:/SteamLibrary/steamapps/common/Arknights Endfield/Endfield.exe",
+      "icon": "assets/images/games/arke.png"
+    },
+    {
+      "name": "Neverness to Everness",
+      "launch": "E:/SteamLibrary/steamapps/common/Neverness to Everness/NTEGlobal/NTEGlobalGame.exe",
+      "icon": "assets/images/games/nte.png"
+    },
+    {
+      "name": "Girl's Frontline 2: Exilium",
+      "launch": "E:/SteamLibrary/steamapps/common/EXILIUM/GF2_Exilium.exe",
+      "icon": "assets/images/games/gf2.png"
+    },
+    {
+      "name": "Silver Palace",
+      "launch": "E:/Apps/SilverPalaceLauncherGlobal/Launcher.exe",
+      "icon": "assets/images/games/sp.png"
+    },
+    {
+      "name": "Blue Archive",
+      "launch": "E:/SteamLibrary/steamapps/common/BlueArchive/BlueArchive.exe",
+      "icon": "assets/images/games/ba.png"
+    },
+    {
+      "name": "Bleach: Soul Resonance",
+      "launch": "D:/Games/BLEACH Soul Resonance/LDPlayer9/dnplayer.exe",
+      "icon": "assets/images/games/bsr.png"
+    },
+    {
+      "name": "The Eminence in Shadow: Master of Garden",
+      "launch": "E:/SteamLibrary/steamapps/common/masterofgarden/MasterofGarden_Steam.exe",
+      "icon": "assets/images/games/teismog.png"
+    },
+    {
+      "name": "Project QT",
+      "launch": "E:/SteamLibrary/steamapps/common/Project QT/windows_content/Project_QT.exe",
+      "icon": "assets/images/games/projqt.jpg"
+    }
+  ],
+  "launchers": [
+    {
+      "name": "HoYoPlay",
+      "launch": "E:/Apps/HoYoPlay/launcher.exe",
+      "icon": "assets/images/launchers/hoyoplay.png"
+    },
+    {
+      "name": "Wuthering Waves",
+      "launch": "E:/SteamLibrary/steamapps/common/Wuthering Waves/launcher.exe",
+      "icon": "assets/images/launchers/kuro.png"
+    },
+    {
+      "name": "Silver Palace",
+      "launch": "E:/Apps/SilverPalaceLauncherGlobal/Launcher.exe",
+      "icon": "assets/images/launchers/sp.png"
+    },
+    {
+      "name": "Bleach: Soul Resonance",
+      "launch": "D:/Games/BLEACH Soul Resonance/LdNotifier.exe",
+      "icon": "assets/images/launchers/bsr.png"
+    }
+  ]
+}
