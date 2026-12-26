@@ -188,6 +188,19 @@ function setUpdateStatus(next: UpdateStatus): void {
   }
 }
 
+/** Keep updater transport details (including response headers) out of the renderer. */
+function safeUpdateError(reason: unknown): string {
+  const error = reason as { message?: unknown; statusCode?: unknown } | null;
+  const message = typeof error?.message === "string" ? error.message : "";
+  const statusCode = error?.statusCode;
+
+  if (statusCode === 404 || /\b404\b/.test(message)) {
+    return "GitHub did not find a public release feed. Check that the release was published and the repository's Releases page is public.";
+  }
+
+  return "Could not check GitHub Releases. Check your connection and try again.";
+}
+
 async function checkForUpdates(): Promise<UpdateStatus> {
   if (!app.isPackaged) {
     return { phase: "error", message: "Update checks are available in the installed app." };
@@ -199,8 +212,7 @@ async function checkForUpdates(): Promise<UpdateStatus> {
   try {
     await autoUpdater.checkForUpdates();
   } catch (reason) {
-    const message = reason instanceof Error ? reason.message : "Could not check for updates.";
-    setUpdateStatus({ phase: "error", message });
+    setUpdateStatus({ phase: "error", message: safeUpdateError(reason) });
   } finally {
     updateCheckInFlight = false;
   }
@@ -230,8 +242,7 @@ function configureAutoUpdates(): void {
     setUpdateStatus({ phase: "not-available", version: info.version });
   });
   autoUpdater.on("error", (reason) => {
-    const message = reason instanceof Error ? reason.message : "Could not check for updates.";
-    setUpdateStatus({ phase: "error", message });
+    setUpdateStatus({ phase: "error", message: safeUpdateError(reason) });
   });
 }
 
