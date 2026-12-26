@@ -16,3 +16,14 @@ release/
 
 # Editor and local machine settings
 .vscode/
+
+# Local-only copy of the retired Quarto project
+archive/quarto-local/
+
+# Local credentials and signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx

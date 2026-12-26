@@ -104,4 +104,4 @@ public/assets/   App logo and starter game/launcher images
   resources/       App icon and starter library copied on first launch
 ```
 
-The previous Quarto project remains in `../archive/quarto/` as a reference.
+The app does not depend on the retired Quarto project. A local reference copy may be kept under `../archive/quarto-local/`; that folder is ignored by Git and is not included in public clones or app releases.

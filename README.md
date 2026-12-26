@@ -24,7 +24,6 @@ app/                    TypeScript, React, and Electron desktop app
   src/styles/           Dark neon dashboard styling
   public/assets/images/ Game, launcher, and app icons
   resources/            App icon and starter library
-archive/quarto/         Preserved Quarto and Shiny project
 ```
 
-The app's live library, settings, and user-added icons are saved in Electron's per-user data folder. The Settings menu lets you choose whether closing the window quits Gacha Hub or leaves it running in the system tray, and it shows update status. Published releases update through GitHub Releases. See [app/README.md](app/README.md) for the install and release steps. The original Quarto project remains in [`archive/quarto/`](archive/quarto/) for reference.
+The app's live library, settings, and user-added icons are saved in Electron's per-user data folder. The Settings menu lets you choose whether closing the window quits Gacha Hub or leaves it running in the system tray, and it shows update status. Published releases update through GitHub Releases. See [app/README.md](app/README.md) for the install and release steps. The app now keeps its own UI, data, and image assets; it does not depend on the Quarto project.

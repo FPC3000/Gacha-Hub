@@ -3,7 +3,7 @@
 ## Repository layout
 
 - `app/` is the active TypeScript, React, Vite, and Electron app.
-- `archive/quarto/` preserves the old Quarto and Shiny project. Treat it as a reference unless the user specifically asks to change the archive.
+- The active app is self-contained under `app/`. The retired Quarto project is kept locally under the ignored `archive/quarto-local/` folder and is not part of the public repository.
 - Keep the GitHub repository root at this level; do not make a nested repository in `app/`.
 
 ## App design and behavior
@@ -23,4 +23,4 @@
 - Update `app/README.md` and the root `README.md` when setup, behavior, or folder structure changes.
 - Keep comments focused on reasoning or behavior that may not be obvious from the code.
 - Run `pnpm typecheck` and `pnpm build` from `app/` after source changes when the dependencies are available.
-- Do not edit generated Quarto output under `archive/quarto/_build/`.
+- Do not add the local `archive/quarto-local/` reference copy to Git.
