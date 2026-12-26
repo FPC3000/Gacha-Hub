@@ -37,8 +37,9 @@ export function SettingsDialog({
     setError("");
     try {
       await onCheckForUpdates();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not check for updates.");
+    } catch {
+      // Transport errors can include response headers; keep those out of the UI.
+      setError("Could not check GitHub Releases. Check your connection and try again.");
     }
   }
 
@@ -46,8 +47,8 @@ export function SettingsDialog({
     setError("");
     try {
       await onInstallUpdate();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not install the update.");
+    } catch {
+      setError("Could not install the update. Close the app and try again.");
     }
   }
 

@@ -75,7 +75,9 @@ git tag v1.1.1
 git push origin v1.1.1
 ```
 
-The GitHub Actions workflow in `.github/workflows/release-windows.yml` builds the Windows NSIS installer and publishes the installer plus Electron's update metadata to GitHub Releases. Installed copies read that metadata to find later versions. The tag must match the app version.
+The GitHub Actions workflow in `.github/workflows/release-windows.yml` builds the Windows NSIS installer and its update metadata, creates a draft GitHub Release, uploads the installer, blockmap, and `latest.yml`, then publishes the release. Creating the release before uploading keeps parallel uploads from racing to create the same release. Installed copies read `latest.yml` to find later versions. The tag must match the app version. To repair an incomplete existing release, use **Actions → Publish Windows release → Run workflow**, select the `master` branch, and enter its existing tag (for example, `v1.1.0`).
+
+If an update check says **Cannot find latest.yml in the latest release artifacts**, open the latest GitHub Release and check that it includes `latest.yml`, the setup `.exe`, and its `.blockmap`. A release is incomplete if any of these are missing. Rebuild and upload all three files to that release before relying on its updater feed.
 
 ## Organize your library
 
