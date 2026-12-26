@@ -13,6 +13,9 @@
 - Keep game and launcher images in `app/public/assets/images/games/` and `app/public/assets/images/launchers/`. User-added icons belong in Electron's per-user data directory.
 - Preserve the shared tile, placeholder, hover, keyboard focus, icon accent, and reduced-motion behavior across Games and Launchers.
 - Keep library updates on disk and avoid deleting a user icon still referenced by another item.
+- Keep user preferences in Electron's per-user data folder. The close-to-tray option must retain a tray menu command that fully quits the app.
+- When changing window lifecycle behavior, make sure the app still exits cleanly on explicit quit and Windows shutdown/restart.
+- Auto-updates must only be configured for packaged builds and must use the public GitHub Releases feed. Release tags must match `app/package.json`'s version.
 - Windows executable launching and folder opening are platform-specific.
 
 ## Change workflow

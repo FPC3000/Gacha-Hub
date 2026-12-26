@@ -1,10 +1,17 @@
 # Gacha Hub
 
-Gacha Hub is a Windows desktop library for organizing and launching gacha games and their companion launchers. The new app uses TypeScript, React, Vite, and Electron. Its visual design and starter library come from the earlier Quarto version.
+Gacha Hub is a Windows desktop app for organizing and launching gacha games and their companion launchers. It uses TypeScript, React, Vite, and Electron, with its visual design and starter library based on the earlier Quarto version.
 
-## Run the desktop app
+## Get started
 
-See [`app/README.md`](app/README.md) for the development setup, commands, and data-storage details. In short, install Node.js and pnpm, then run `pnpm install` and `pnpm dev` from `app/`.
+Install the current LTS release of [Node.js](https://nodejs.org/en/download/) and then install the project-pinned pnpm version with `npm install --global pnpm@11.25.0`. Open `app/` in VS Code and run:
+
+```powershell
+pnpm install
+pnpm dev
+```
+
+The first launch downloads Electron's Windows runtime. See the [app setup guide](app/README.md) for the full instructions, troubleshooting, packaging, library storage, and Windows administrator behavior.
 
 ## Project layout
 
@@ -16,8 +23,8 @@ app/                    TypeScript, React, and Electron desktop app
   src/data/             Shared library types
   src/styles/           Dark neon dashboard styling
   public/assets/images/ Game, launcher, and app icons
-  resources/            Starter library copied on first launch
+  resources/            App icon and starter library
 archive/quarto/         Preserved Quarto and Shiny project
 ```
 
-The app's library and user-added icons are saved in Electron's per-user data folder. The original Quarto project remains in [`archive/quarto/`](archive/quarto/) for reference.
+The app's live library, settings, and user-added icons are saved in Electron's per-user data folder. The Settings menu lets you choose whether closing the window quits Gacha Hub or leaves it running in the system tray, and it shows update status. Published releases update through GitHub Releases. See [app/README.md](app/README.md) for the install and release steps. The original Quarto project remains in [`archive/quarto/`](archive/quarto/) for reference.

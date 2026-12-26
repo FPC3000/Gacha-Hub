@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { AddItemDialog } from "./components/AddItemDialog";
 import { LibraryTile } from "./components/LibraryTile";
-import type { AddItemRequest, LibraryData, LibraryItem, LibraryKind, LibraryView } from "./data/types";
+import { SettingsDialog } from "./components/SettingsDialog";
+import type { AddItemRequest, AppSettings, LibraryData, LibraryItem, LibraryKind, LibraryView, UpdateStatus } from "./data/types";
 
 type Toast = { message: string; tone: "success" | "error" };
 type PendingRemove = { kind: LibraryKind; index: number; item: LibraryItem } | null;
 
 const emptyLibrary: LibraryData = { games: [], launchers: [] };
+const defaultSettings: AppSettings = { closeBehavior: "quit" };
 
 function displayError(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Something went wrong. Please try again.";
@@ -17,6 +19,9 @@ export default function App() {
   const [view, setView] = useState<LibraryView>("games");
   const [dialogKind, setDialogKind] = useState<LibraryKind | null>(null);
   const [pendingRemove, setPendingRemove] = useState<PendingRemove>(null);
+  const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ phase: "idle" });
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [iconUrls, setIconUrls] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<Toast | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,6 +37,38 @@ export default function App() {
       })
       .finally(() => {
         if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = window.gachaHub.onUpdateStatus((status) => {
+      if (!active) return;
+      setUpdateStatus(status);
+      if (status.phase === "downloaded") {
+        setToast({ message: `Gacha Hub ${status.version} is ready to install from Settings.`, tone: "success" });
+      }
+    });
+    window.gachaHub.getUpdateStatus()
+      .then((status) => {
+        if (active) setUpdateStatus(status);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    window.gachaHub.getSettings()
+      .then((saved) => {
+        if (active) setSettings(saved);
+      })
+      .catch((reason: unknown) => {
+        if (active) setToast({ message: `Could not load settings: ${displayError(reason)}`, tone: "error" });
       });
     return () => { active = false; };
   }, []);
@@ -138,6 +175,27 @@ export default function App() {
     await save({ ...library, [key]: reordered });
   }
 
+  async function saveSettings(next: AppSettings) {
+    try {
+      const saved = await window.gachaHub.saveSettings(next);
+      setSettings(saved);
+      setIsSettingsOpen(false);
+      setToast({ message: "Settings saved.", tone: "success" });
+    } catch (reason) {
+      throw reason;
+    }
+  }
+
+  async function checkForUpdates(): Promise<UpdateStatus> {
+    const status = await window.gachaHub.checkForUpdates();
+    setUpdateStatus(status);
+    return status;
+  }
+
+  async function installUpdate() {
+    await window.gachaHub.installUpdate();
+  }
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -164,6 +222,15 @@ export default function App() {
             Launchers <span className="nav-count">{library.launchers.length}</span>
           </button>
         </nav>
+        <button
+          className="settings-button"
+          type="button"
+          aria-label="Open settings"
+          title="Settings"
+          onClick={() => setIsSettingsOpen(true)}
+        >
+          <SettingsIcon />
+        </button>
       </header>
 
       <main className="page-content">
@@ -230,6 +297,17 @@ export default function App() {
         <AddItemDialog kind={dialogKind} onCancel={() => setDialogKind(null)} onSave={addItem} />
       )}
 
+      {isSettingsOpen && (
+        <SettingsDialog
+          settings={settings}
+          updateStatus={updateStatus}
+          onCancel={() => setIsSettingsOpen(false)}
+          onSave={saveSettings}
+          onCheckForUpdates={checkForUpdates}
+          onInstallUpdate={installUpdate}
+        />
+      )}
+
       {pendingRemove && (
         <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setPendingRemove(null);
@@ -251,5 +329,11 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+function SettingsIcon() {
+  return (
+    <span className="settings-glyph" aria-hidden="true">⚙</span>
   );
 }

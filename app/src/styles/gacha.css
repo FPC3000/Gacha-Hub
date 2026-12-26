@@ -110,6 +110,28 @@ button:disabled { cursor: default; }
   text-align: center;
 }
 .nav-link.active .nav-count { color: var(--hub-cyan); background: #18d9ec18; }
+.settings-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  align-self: center;
+  min-height: 2.4rem;
+  margin-left: 0.6rem;
+  padding: 0 0.7rem;
+  color: #a7b5c8;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font-size: 0.78rem;
+}
+.settings-button:hover, .settings-button:focus-visible {
+  color: var(--hub-cyan);
+  background: #18d9ec13;
+  border-color: #18d9ec3d;
+}
+.settings-button:focus-visible { outline: 2px solid var(--hub-cyan); outline-offset: 2px; }
+.settings-glyph { font-family: "Segoe UI Symbol", "Segoe UI", sans-serif; font-size: 1.15rem; line-height: 1; }
 
 .page-content {
   display: grid;
@@ -320,6 +342,7 @@ h1::after {
   box-shadow: 0 0 28px #18d9ec20, 0 1.5rem 4rem #000b;
 }
 .confirm-card { width: min(100%, 29rem); }
+.settings-card { width: min(100%, 32rem); }
 .dialog-header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
 .dialog-header h2 { margin: 0; color: var(--hub-cyan); font-size: 1.25rem; letter-spacing: 0.035em; }
 .icon-close, .toast-close {
@@ -367,6 +390,39 @@ h1::after {
 }
 .browse-button:hover, .browse-button:focus-visible { color: #fff; background: #702052; border-color: var(--hub-pink); }
 .form-error { margin: 0.85rem 0 0; color: #ff91df; font-size: 0.82rem; }
+.settings-group { display: grid; gap: 0.6rem; margin: 1.15rem 0 0; padding: 0; border: 0; }
+.settings-group legend { margin-bottom: 0.5rem; color: #b8c5d6; font-size: 0.86rem; font-weight: 700; }
+.setting-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  background: #05080e;
+  border: 1px solid #29394e;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+.setting-choice:hover, .setting-choice.selected { background: #0c131d; border-color: #18d9ec77; }
+.setting-choice input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.setting-choice input:focus-visible + .setting-radio { outline: 2px solid var(--hub-cyan); outline-offset: 3px; }
+.setting-radio { display: grid; width: 1.1rem; height: 1.1rem; flex: 0 0 auto; place-items: center; border: 1px solid #607188; border-radius: 50%; }
+.setting-choice.selected .setting-radio { border-color: var(--hub-cyan); }
+.setting-choice.selected .setting-radio::after { width: 0.52rem; height: 0.52rem; content: ""; background: var(--hub-cyan); border-radius: 50%; box-shadow: 0 0 8px #18d9ec66; }
+.setting-copy { display: grid; gap: 0.18rem; }
+.setting-copy strong { color: var(--hub-text); font-size: 0.84rem; }
+.setting-copy small { color: var(--hub-muted); font-size: 0.74rem; line-height: 1.4; }
+.update-section { display: grid; gap: 0.55rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--hub-line); }
+.update-heading-row { display: flex; align-items: center; gap: 0.5rem; }
+.update-heading-row h3 { margin: 0; color: #b8c5d6; font-size: 0.86rem; }
+.update-indicator { width: 0.45rem; height: 0.45rem; background: #64748b; border-radius: 50%; }
+.update-checking, .update-available, .update-downloading { background: var(--hub-cyan); box-shadow: 0 0 8px #18d9ec66; }
+.update-downloaded, .update-not-available { background: var(--hub-lime); box-shadow: 0 0 8px #c5ff3d66; }
+.update-error { background: var(--hub-pink); box-shadow: 0 0 8px #ff35d366; }
+.update-message, .update-detail { margin: 0; color: var(--hub-muted); font-size: 0.76rem; line-height: 1.45; }
+.update-detail { color: #ff91df; }
+.update-progress { width: 100%; height: 0.45rem; accent-color: var(--hub-cyan); }
+.update-actions { display: flex; justify-content: start; margin-top: 0.15rem; }
 .dialog-footer { display: flex; justify-content: end; gap: 0.65rem; margin-top: 1.35rem; }
 .primary-button, .secondary-button, .danger-button {
   min-height: 2.5rem;
@@ -412,6 +468,7 @@ h1::after {
   .brand-author { display: none; }
   .main-nav { width: 100%; min-height: 2.8rem; }
   .nav-link { min-height: 2.8rem; padding-inline: 0.75rem; }
+  .settings-button { position: absolute; top: 0.55rem; right: 0.8rem; }
   .page-content { padding: 0.8rem; }
   .section-heading { align-items: start; }
   .section-note { max-width: 7rem; text-align: right; }

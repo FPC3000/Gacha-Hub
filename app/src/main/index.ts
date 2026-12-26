@@ -1,18 +1,27 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from "electron";
+import { autoUpdater } from "electron-updater";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AddItemRequest, LibraryData, LibraryItem, LibraryKind } from "../data/types";
+import type { AddItemRequest, AppSettings, CloseBehavior, LibraryData, LibraryItem, LibraryKind, UpdateStatus } from "../data/types";
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
 const libraryFile = () => join(app.getPath("userData"), "library.json");
+const settingsFile = () => join(app.getPath("userData"), "settings.json");
 const userIconRoot = () => join(app.getPath("userData"), "icons");
 const validImageExtensions = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ico"]);
+const defaultSettings: AppSettings = { closeBehavior: "quit" };
 
 let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let settings: AppSettings = defaultSettings;
+let isQuitting = false;
+let updateStatus: UpdateStatus = { phase: "idle" };
+let updateCheckInFlight = false;
+let availableUpdateVersion = "";
 
 function isLibraryKind(value: unknown): value is LibraryKind {
   return value === "game" || value === "launcher";
@@ -74,6 +83,39 @@ async function loadLibrary(): Promise<LibraryData> {
   return validateLibrary(JSON.parse(await readFile(target, "utf8")));
 }
 
+function validateSettings(value: unknown): AppSettings {
+  if (!value || typeof value !== "object") return { ...defaultSettings };
+  const behavior = (value as Record<string, unknown>).closeBehavior;
+  if (behavior !== "quit" && behavior !== "tray") return { ...defaultSettings };
+  return { closeBehavior: behavior as CloseBehavior };
+}
+
+async function loadSettings(): Promise<AppSettings> {
+  const target = settingsFile();
+  if (!existsSync(target)) return { ...defaultSettings };
+  try {
+    return validateSettings(JSON.parse(await readFile(target, "utf8")));
+  } catch {
+    return { ...defaultSettings };
+  }
+}
+
+async function saveSettings(input: unknown): Promise<AppSettings> {
+  const next = validateSettings(input);
+  const target = settingsFile();
+  await mkdir(dirname(target), { recursive: true });
+  const temporary = `${target}.${randomUUID()}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+  await rename(temporary, target);
+  settings = next;
+
+  if (settings.closeBehavior === "quit" && tray) {
+    tray.destroy();
+    tray = null;
+  }
+  return next;
+}
+
 function safeUserIconPath(iconPath: string): string {
   const normalized = iconPath.replaceAll("\\", "/");
   if (!normalized.startsWith("user:images/")) {
@@ -127,6 +169,97 @@ function resolveIconPath(iconPath: string): string {
 
 function toPowerShellEncodedCommand(command: string): string {
   return Buffer.from(command, "utf16le").toString("base64");
+}
+
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    void createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function setUpdateStatus(next: UpdateStatus): void {
+  updateStatus = next;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("updates:status", next);
+  }
+}
+
+async function checkForUpdates(): Promise<UpdateStatus> {
+  if (!app.isPackaged) {
+    return { phase: "error", message: "Update checks are available in the installed app." };
+  }
+  if (updateCheckInFlight || updateStatus.phase === "downloading") return updateStatus;
+
+  updateCheckInFlight = true;
+  setUpdateStatus({ phase: "checking" });
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (reason) {
+    const message = reason instanceof Error ? reason.message : "Could not check for updates.";
+    setUpdateStatus({ phase: "error", message });
+  } finally {
+    updateCheckInFlight = false;
+  }
+  return updateStatus;
+}
+
+function configureAutoUpdates(): void {
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = false;
+
+  autoUpdater.on("checking-for-update", () => setUpdateStatus({ phase: "checking" }));
+  autoUpdater.on("update-available", (info) => {
+    availableUpdateVersion = info.version;
+    setUpdateStatus({ phase: "available", version: info.version });
+  });
+  autoUpdater.on("download-progress", (progress) => {
+    setUpdateStatus({
+      phase: "downloading",
+      version: availableUpdateVersion,
+      percent: Math.round(progress.percent),
+    });
+  });
+  autoUpdater.on("update-downloaded", (info) => {
+    setUpdateStatus({ phase: "downloaded", version: info.version });
+  });
+  autoUpdater.on("update-not-available", (info) => {
+    setUpdateStatus({ phase: "not-available", version: info.version });
+  });
+  autoUpdater.on("error", (reason) => {
+    const message = reason instanceof Error ? reason.message : "Could not check for updates.";
+    setUpdateStatus({ phase: "error", message });
+  });
+}
+
+function installDownloadedUpdate(): void {
+  if (updateStatus.phase !== "downloaded") {
+    throw new Error("There is no downloaded update to install.");
+  }
+  isQuitting = true;
+  autoUpdater.quitAndInstall(false, true);
+}
+
+function ensureTray(): void {
+  if (tray) return;
+  const iconPath = app.isPackaged
+    ? join(process.resourcesPath, "app.ico")
+    : join(app.getAppPath(), "resources", "app.ico");
+  const icon = nativeImage.createFromPath(iconPath);
+  if (icon.isEmpty()) throw new Error(`Could not load the tray icon: ${iconPath}`);
+
+  tray = new Tray(icon.resize({ width: 16, height: 16 }));
+  tray.setToolTip("Gacha Hub");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Open Gacha Hub", click: showMainWindow },
+    { type: "separator" },
+    { label: "Quit Gacha Hub", click: () => app.quit() },
+  ]));
+  tray.on("click", showMainWindow);
+  tray.on("double-click", showMainWindow);
 }
 
 async function launchItem(kind: LibraryKind, executable: string): Promise<void> {
@@ -239,6 +372,17 @@ async function createWindow(): Promise<void> {
     event.preventDefault();
   });
 
+  mainWindow.on("close", (event) => {
+    if (settings.closeBehavior !== "tray" || isQuitting) return;
+    event.preventDefault();
+    ensureTray();
+    mainWindow?.hide();
+  });
+  mainWindow.on("session-end", () => {
+    // Let Windows restart or shut down the app instead of hiding it in the tray.
+    isQuitting = true;
+  });
+
   if (process.env.ELECTRON_RENDERER_URL) {
     await mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
   } else {
@@ -254,6 +398,11 @@ function registerIpcHandlers(): void {
     await writeLibrary(next);
     await removeUnusedIcons(previous, next);
   });
+  ipcMain.handle("settings:get", () => settings);
+  ipcMain.handle("settings:save", (_event, input: unknown) => saveSettings(input));
+  ipcMain.handle("updates:get-status", () => updateStatus);
+  ipcMain.handle("updates:check", () => checkForUpdates());
+  ipcMain.handle("updates:install", () => installDownloadedUpdate());
   ipcMain.handle("dialog:choose-file", async (_event, kind: unknown) => {
     if (kind !== "executable" && kind !== "icon") throw new Error("Unknown file type.");
     const result = await dialog.showOpenDialog(mainWindow!, {
@@ -289,10 +438,21 @@ function registerIpcHandlers(): void {
 
 app.whenReady().then(async () => {
   registerIpcHandlers();
+  settings = await loadSettings();
+  if (app.isPackaged) configureAutoUpdates();
   await createWindow();
+  if (app.isPackaged) {
+    setTimeout(() => void checkForUpdates(), 1800);
+  }
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) void createWindow();
+    showMainWindow();
   });
+});
+
+app.on("before-quit", () => {
+  isQuitting = true;
+  tray?.destroy();
+  tray = null;
 });
 
 app.on("window-all-closed", () => {
